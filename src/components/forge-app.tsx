@@ -1,11 +1,13 @@
 "use client";
 
+import "@/src/components/history-anime.css";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  Award,
   BarChart3,
   CalendarDays,
   Check,
@@ -14,14 +16,13 @@ import {
   ChevronUp,
   Clock3,
   Copy,
+  Crown,
   Dumbbell,
   Flame,
   GripVertical,
-  History,
   ListFilter,
   LogOut,
   Moon,
-  MoreHorizontal,
   Pause,
   PencilLine,
   Play,
@@ -30,11 +31,11 @@ import {
   SkipForward,
   Sparkles,
   Sun,
+  Swords,
   Timer,
   Trash2,
   Trophy,
   Video,
-  Weight,
   X,
   Zap,
   Eye,
@@ -67,7 +68,6 @@ import {
   dailySetsSeries,
   dailyDurationSeries,
   weekdaySessionCounts,
-  currentStreak,
   workingSet,
   workoutCompletedToday,
   displayRecordValue,
@@ -100,8 +100,6 @@ import { useCoach, useCoachPage } from "@/src/lib/coach/context";
 import {
   DumbbellDoodle,
   MiniChart,
-  RunnerDoodle,
-  Scribble,
 } from "@/src/components/doodles";
 import { exerciseMediaProvider } from "@/src/lib/exercise-media";
 import {
@@ -130,6 +128,9 @@ import { FocusMuscleMap } from "@/src/components/focus-muscle-map";
 import { parseFocusMuscles } from "@/src/lib/focus-muscles";
 import { useOnlineStatus } from "@/src/lib/offline";
 import { HistorySessionCard } from "@/src/components/history-session-card";
+import { ArcDurationPicker, DashboardDailyGoalsSection } from "@/src/components/daily-goals";
+import { calculateSessionXp } from "@/src/lib/rpg";
+import { useHunterRpg } from "@/src/lib/use-rpg";
 
 function formatTime(seconds: number) {
   const minutes = Math.floor(seconds / 60).toString().padStart(2, "0");
@@ -312,7 +313,16 @@ function MissedDayChoice({
 }
 
 export function Dashboard({ onStart }: { onStart: (workoutId?: string) => void }) {
-  const { profile, todaysWorkout, sessions, records, workouts, activeSession, activeProgram } = useUserData();
+  const {
+    profile,
+    todaysWorkout,
+    sessions,
+    records,
+    workouts,
+    activeSession,
+    activeProgram,
+  } = useUserData();
+  const { rpg } = useHunterRpg();
   const [stayOnPlan, setStayOnPlan] = useState(false);
   const [mapView, setMapView] = useState<"front" | "back" | "dual">("front");
   const training = loggedSessions(sessions, activeSession);
@@ -323,7 +333,7 @@ export function Dashboard({ onStart }: { onStart: (workoutId?: string) => void }
   const dailySets = dailySetsSeries(training, 14);
   const dailyMinutes = dailyDurationSeries(training, 14);
   const weekdayCounts = weekdaySessionCounts(training);
-  const streak = currentStreak(training);
+  const streak = rpg.streak;
   const lifts = exerciseStats(training, workouts).slice(0, 4);
   const muscleSplit = setsByMuscle(training, workouts);
   const plannedSplit = plannedSetsByMuscle(todaysWorkout);
@@ -337,7 +347,7 @@ export function Dashboard({ onStart }: { onStart: (workoutId?: string) => void }
   const allRecords = mergeRecords(records, recordsFromTraining(training, workouts));
   const latestRecord = allRecords[0];
   const latestRecordValue = latestRecord ? formatLoggedValue(latestRecord.value) : "";
-  const name = greetingName(profile?.displayName ?? "there");
+  const name = greetingName(profile?.displayName ?? "Hunter");
   const activeWorkout = todaysWorkout;
   const restDay = Boolean(activeProgram) && !activeWorkout;
   const nextUp = restDay ? nextScheduledWorkout(activeProgram, workouts) : null;
@@ -355,6 +365,16 @@ export function Dashboard({ onStart }: { onStart: (workoutId?: string) => void }
   const lastWeekVolume = volumeSeries.at(-2)?.value ?? 0;
   const volumeDelta = lastWeekVolume > 0 ? Math.round(((thisWeekVolume - lastWeekVolume) / lastWeekVolume) * 100) : null;
   const recent = training.slice(0, 4);
+
+  const nextAchievement = useMemo(
+    () =>
+      rpg.achievements
+        .filter((a) => !a.unlocked)
+        .sort((a, b) => b.progress / Math.max(1, b.target) - a.progress / Math.max(1, a.target))[0] ??
+      rpg.achievements[0],
+    [rpg.achievements],
+  );
+
   useCoachPage({
     currentPage: "dashboard",
     currentWorkout: activeWorkout ? { id: activeWorkout.id, name: activeWorkout.name, focus: activeWorkout.focus } : null,
@@ -365,17 +385,50 @@ export function Dashboard({ onStart }: { onStart: (workoutId?: string) => void }
       <div className="dashboard">
         <section className="greeting reveal">
           <div>
-            <span className="eyebrow">{todayLabel()}</span>
-            <h1>Welcome, {name}.</h1>
-            <p>Create your first workout to start training with Forge.</p>
+            <span className="eyebrow">{todayLabel()} · {rpg.arcLabel.toUpperCase()}</span>
+            <h1>Awaken, {name}.</h1>
+            <p>Forge your workouts and daily habits to level up your Hunter Rank.</p>
           </div>
+          <Link className="readiness" href="/achievements">
+            <span>Hunter</span>
+            <strong>LV.{rpg.level}</strong>
+            <small>{rpg.rank.code}-Rank</small>
+          </Link>
         </section>
-        <div className="empty-state reveal delay-1">
-          <DumbbellDoodle />
-          <h3>No active workout yet</h3>
-          <p>Build a session from the exercise catalog—nothing is pre-loaded for you.</p>
-          <Link className="primary-button" href="/workouts"><Plus size={17} /> Create workout</Link>
-        </div>
+
+        <article className="workout-hero anime-quest-hero reveal delay-1">
+          <div className="anime-quest-bg">
+            <img src="/anime/hero-quest-training.jpg" alt="" />
+            <div className="anime-quest-scrim" />
+          </div>
+          <div className="hero-copy">
+            <span className="paper-tag">
+              <Zap size={14} fill="currentColor" /> System Awakening · {rpg.arcLabel}
+            </span>
+            <h2>Begin Your <em>Ascent</em></h2>
+            <p>
+              Build your first workout quest from 1,300+ movements and track daily habits like 10k steps, water, and sleep. Every action earns XP and unlocks mythic relics.
+            </p>
+            <div className="hero-meta">
+              <span><Crown size={16} /> {rpg.rank.title}</span>
+              <span><Sparkles size={16} /> +{rpg.xpToNextLevel} XP to Level {rpg.level + 1}</span>
+              <span><Award size={16} /> {rpg.achievements.length} Relics Waiting</span>
+            </div>
+            <div className="hero-cta-row">
+              <Link className="anime-cta-button" href="/workouts">
+                <Plus size={17} /> Forge First Workout
+              </Link>
+              <Link className="outline-button hero-secondary-btn" href="/goals">
+                <Sparkles size={16} /> 10 Ready Daily Goals
+              </Link>
+              <Link className="outline-button hero-secondary-btn" href="/achievements">
+                <Award size={16} /> Level & Relics
+              </Link>
+            </div>
+          </div>
+        </article>
+
+        <DashboardDailyGoalsSection />
       </div>
     );
   }
@@ -383,27 +436,30 @@ export function Dashboard({ onStart }: { onStart: (workoutId?: string) => void }
   const exerciseNames = activeWorkout?.exercises.map((e) => e.name) ?? [];
   const firstName = activeWorkout?.name.split(" ").slice(0, -1).join(" ") || activeWorkout?.name || "Train";
   const lastName = activeWorkout?.name.split(" ").slice(-1)[0] ?? "";
+  const estimatedQuestXp = activeWorkout ? 160 + activeWorkout.exercises.length * 60 : 160;
 
   return (
     <div className="dashboard">
       <section className="greeting reveal">
         <div>
-          <span className="eyebrow">{todayLabel()}</span>
+          <span className="eyebrow">
+            {todayLabel()} · {rpg.arcLabel.toUpperCase()} · {rpg.rank.code}-RANK
+          </span>
           <h1>Welcome back, {name}.</h1>
           <p>
             {offerCatchup && missed
               ? restDay
-                ? `You missed ${missed.workout.name} on ${formatWeekdayLong(missed.date)}. Do that session, or keep today's rest.`
-                : `You missed ${missed.workout.name} on ${formatWeekdayLong(missed.date)}. Do that session, or start ${activeWorkout?.name ?? "today's plan"}.`
+                ? `You missed ${missed.workout.name} on ${formatWeekdayLong(missed.date)}. Clear that quest, or hold today's sanctuary rest.`
+                : `You missed ${missed.workout.name} on ${formatWeekdayLong(missed.date)}. Clear that quest, or enter ${activeWorkout?.name ?? "today's gate"}.`
               : restDay
                 ? nextUp
-                  ? `Rest day. ${nextUp.workout.name} is next on ${formatWeekdayLong(nextUp.date)}.`
-                  : "Rest day — nothing is scheduled today."
+                  ? `Recovery Sanctuary. ${nextUp.workout.name} opens next on ${formatWeekdayLong(nextUp.date)}.`
+                  : "Recovery Sanctuary — nothing is scheduled today."
                 : activeWorkout
                   ? todayDone
-                    ? `You finished ${activeWorkout.name} today.`
-                    : (activeWorkout.exercises.length > 0 ? `Ready for ${activeWorkout.name}.` : "Add exercises to your active workout.")
-                  : "No session is scheduled today — your recent training is below."}
+                    ? `Quest cleared: ${activeWorkout.name} completed today.`
+                    : (activeWorkout.exercises.length > 0 ? `Daily Quest ready: ${activeWorkout.name}.` : "Add movements to arm your active workout quest.")
+                  : "No daily quest scheduled today — your recent battle log is below."}
           </p>
           <ContextualAiActions
             actions={[
@@ -412,34 +468,72 @@ export function Dashboard({ onStart }: { onStart: (workoutId?: string) => void }
             ]}
           />
         </div>
-        <div className="readiness">
-          <span>{streak > 0 ? "Streak" : "This week"}</span>
-          <strong>{streak > 0 ? streak : week.sessions}</strong>
-          <small>{streak > 0 ? "day streak" : "sessions logged"}</small>
+        <Link className="readiness" href="/achievements" title="Open Hunter Status">
+          <span>{streak > 0 ? "Streak" : "Hunter"}</span>
+          <strong>{streak > 0 ? streak : `L${rpg.level}`}</strong>
+          <small>{streak > 0 ? "day flame" : `${rpg.rank.code}-Rank`}</small>
+        </Link>
+      </section>
+
+      <section className="dash-hunter-bar reveal delay-1">
+        <Link className="dash-hunter-identity" href="/achievements">
+          <span className="dash-hunter-avatar" style={{ ["--aura" as string]: rpg.rank.auraColor }}>
+            <img src={rpg.rank.avatar} alt={rpg.rank.title} />
+            <em>{rpg.rank.code}</em>
+          </span>
+          <div className="dash-hunter-copy">
+            <div className="dash-hunter-topline">
+              <strong>LV. {rpg.level} · {rpg.rank.title}</strong>
+              <span>
+                {rpg.currentLevelXp.toLocaleString()} / {rpg.nextLevelXp.toLocaleString()} XP
+              </span>
+            </div>
+            <div className="anime-xp-track">
+              <i style={{ width: `${rpg.xpProgressPct}%` }} />
+            </div>
+          </div>
+        </Link>
+        <div className="dash-hunter-pills">
+          <Link className="dash-hunter-pill" href="/goals">
+            <Flame size={15} />
+            <span><strong>{rpg.arcShortLabel}</strong> Horizon</span>
+          </Link>
+          <Link className="dash-hunter-pill" href="/achievements">
+            <Award size={15} />
+            <span><strong>{rpg.unlockedCount}/{rpg.achievements.length}</strong> Relics</span>
+          </Link>
+          <Link className="dash-hunter-pill is-accent" href="/achievements">
+            <span>Hunter Status</span>
+            <ArrowRight size={14} />
+          </Link>
         </div>
       </section>
 
       {(activeWorkout || restDay) && (
         <section className="dashboard-grid">
           {restDay ? (
-            <article className="workout-hero is-rest reveal delay-1">
+            <article className="workout-hero anime-quest-hero is-rest reveal delay-1">
+              <div className="anime-quest-bg">
+                <img src="/anime/hero-rest-sanctuary.jpg" alt="" />
+                <div className="anime-quest-scrim is-rest" />
+              </div>
               <div className="hero-copy">
                 <span className="paper-tag">
                   <Moon size={14} />
-                  Rest day
+                  Sanctuary · Rest Quest
                 </span>
-                <h2>Take the <em>day</em></h2>
+                <h2>Restore Your <em>Mana</em></h2>
                 <p>
                   {activeProgram?.name
-                    ? `${activeProgram.name} has recovery on ${formatWeekdayLong(new Date())}.`
-                    : "Your program has this day off."}
+                    ? `${activeProgram.name} schedules recovery on ${formatWeekdayLong(new Date())}.`
+                    : "Your program marks today for recovery and adaptation."}
                 </p>
                 <div className="hero-meta">
-                  <span><Moon size={17} /> Recovery</span>
+                  <span><Moon size={17} /> Recovery Phase</span>
                   {offerCatchup && missed ? (
                     <span><SkipForward size={17} /> Missed {formatShortDate(missed.date)}</span>
                   ) : nextUp ? (
-                    <span><Dumbbell size={17} /> Next: {nextUp.workout.name} · {formatWeekdayLong(nextUp.date)}</span>
+                    <span><Dumbbell size={17} /> Next Quest: {nextUp.workout.name} · {formatWeekdayLong(nextUp.date)}</span>
                   ) : null}
                 </div>
                 {offerCatchup && missed ? (
@@ -451,30 +545,33 @@ export function Dashboard({ onStart }: { onStart: (workoutId?: string) => void }
                     onPlanned={() => setStayOnPlan(true)}
                   />
                 ) : (
-                  <Link className="primary-button dark-button" href="/programs">
-                    View program <ArrowRight size={17} />
+                  <Link className="anime-cta-button" href="/programs">
+                    Inspect Program <ArrowRight size={17} />
                   </Link>
                 )}
               </div>
-              <DumbbellDoodle className="hero-dumbbell float-doodle" />
-              <div className="hero-noise" />
             </article>
           ) : activeWorkout ? (
-          <article className="workout-hero reveal delay-1">
+          <article className="workout-hero anime-quest-hero reveal delay-1">
+            <div className="anime-quest-bg">
+              <img src="/anime/hero-quest-training.jpg" alt="" />
+              <div className="anime-quest-scrim" />
+            </div>
             <div className="hero-copy">
               <span className={`paper-tag ${todayDone ? "is-complete" : ""}`}>
                 {todayDone ? <Check size={14} /> : offerCatchup ? <SkipForward size={14} /> : <Zap size={14} fill="currentColor" />}
-                {todayDone ? "Completed today" : offerCatchup ? "Missed a session" : "Active workout"}
+                {todayDone ? "Quest Cleared Today" : offerCatchup ? "Unfinished Gate" : "Daily Quest · Active"}
               </span>
               <h2>{firstName} {lastName !== firstName ? <em>{lastName}</em> : null}</h2>
-              <p>{activeWorkout.focus || "Your session"}</p>
+              <p>{activeWorkout.focus || "Daily Strength Quest"}</p>
               <div className="hero-meta">
-                <span><Dumbbell size={17} /> {activeWorkout.exercises.length} exercises</span>
+                <span><Dumbbell size={17} /> {activeWorkout.exercises.length} movements</span>
                 <span><Clock3 size={17} /> ~{activeWorkout.duration} min</span>
+                <span><Sparkles size={17} /> ~+{estimatedQuestXp} XP</span>
               </div>
               {todayDone ? (
-                <Link className="primary-button dark-button is-complete" href="/history">
-                  <Check size={17} /> Completed
+                <Link className="primary-button is-complete" href="/achievements">
+                  <Check size={17} /> Quest Cleared · View XP
                 </Link>
               ) : offerCatchup && missed ? (
                 <MissedDayChoice
@@ -486,17 +583,15 @@ export function Dashboard({ onStart }: { onStart: (workoutId?: string) => void }
                 />
               ) : (
                 <button
-                  className="primary-button dark-button"
+                  className="anime-cta-button"
                   type="button"
                   onClick={() => onStart()}
                   disabled={activeWorkout.exercises.length === 0}
                 >
-                  <Play size={17} fill="currentColor" /> Start workout <ArrowRight size={17} />
+                  <Play size={17} fill="currentColor" /> Enter Quest <ArrowRight size={17} />
                 </button>
               )}
             </div>
-            <DumbbellDoodle className="hero-dumbbell float-doodle" />
-            <div className="hero-noise" />
           </article>
           ) : null}
 
@@ -521,6 +616,8 @@ export function Dashboard({ onStart }: { onStart: (workoutId?: string) => void }
           </article>
         </section>
       )}
+
+      <DashboardDailyGoalsSection />
 
       <section className="stats-strip reveal delay-2" aria-label="Training statistics">
         {[
@@ -671,20 +768,43 @@ export function Dashboard({ onStart }: { onStart: (workoutId?: string) => void }
           </article>
         )}
 
-        {latestRecord && (
-          <article className="pr-card reveal delay-1">
-            <div className="pr-burst"><Sparkles size={20} /></div>
-            <span className="eyebrow">Recent PR</span>
-            <h3>{latestRecord.exercise}</h3>
-            <strong className="pr-number">
-              {latestRecordValue.startsWith("Bodyweight")
-                ? latestRecordValue.replace(/^Bodyweight/, "BW")
-                : (latestRecordValue.split(" ")[0] ?? latestRecordValue)}
-            </strong>
-            <p>{latestRecordValue}</p>
-            <Link className="text-button" href="/records">All records <ChevronRight size={15} /></Link>
+        {latestRecord ? (
+          <article className="pr-card anime-pr-card reveal delay-1">
+            <div className="anime-pr-bg">
+              <img src="/anime/ach-iron-titan.jpg" alt="" />
+              <div className="anime-pr-scrim" />
+            </div>
+            <div className="anime-pr-content">
+              <div className="pr-burst"><Sparkles size={20} /></div>
+              <span className="eyebrow">Recent PR · +125 XP</span>
+              <h3>{latestRecord.exercise}</h3>
+              <strong className="pr-number">
+                {latestRecordValue.startsWith("Bodyweight")
+                  ? latestRecordValue.replace(/^Bodyweight/, "BW")
+                  : (latestRecordValue.split(" ")[0] ?? latestRecordValue)}
+              </strong>
+              <p>{latestRecordValue}</p>
+              <Link className="text-button" href="/records">All records <ChevronRight size={15} /></Link>
+            </div>
           </article>
-        )}
+        ) : nextAchievement ? (
+          <article className="pr-card anime-pr-card reveal delay-1">
+            <div className="anime-pr-bg">
+              <img src={nextAchievement.artwork} alt="" />
+              <div className="anime-pr-scrim" />
+            </div>
+            <div className="anime-pr-content">
+              <div className="pr-burst"><Award size={20} /></div>
+              <span className="eyebrow">Next Relic · +{nextAchievement.xpReward} XP</span>
+              <h3>{nextAchievement.title}</h3>
+              <strong className="pr-number">
+                {Math.min(100, Math.round((nextAchievement.progress / Math.max(1, nextAchievement.target)) * 100))}%
+              </strong>
+              <p>{nextAchievement.subtitle}</p>
+              <Link className="text-button" href="/achievements">Open Hall of Relics <ChevronRight size={15} /></Link>
+            </div>
+          </article>
+        ) : null}
       </section>
 
       {recent.length > 0 && (
@@ -704,13 +824,13 @@ export function Dashboard({ onStart }: { onStart: (workoutId?: string) => void }
 
       {activeWorkout && activeWorkout.exercises.length > 0 && (
         <section className="today-list reveal">
-          <SectionTitle eyebrow={todayDone ? "Completed" : "On deck"} title={activeWorkout.name} action={<Link className="outline-button" href="/workouts">Edit workout <PencilLine size={15} /></Link>} />
+          <SectionTitle eyebrow={todayDone ? "Quest Cleared" : "Daily Quest Objectives"} title={activeWorkout.name} action={<Link className="outline-button" href="/workouts">Edit quest <PencilLine size={15} /></Link>} />
           <div className="exercise-rows">
             {activeWorkout.exercises.slice(0, 5).map((exercise, index) => (
               <div className="exercise-row" key={exercise.id}>
                 <span className="row-index">{String(index + 1).padStart(2, "0")}</span>
-                <span className="exercise-icon"><Dumbbell size={20} /></span>
-                <span className="exercise-name"><strong>{exercise.name}</strong><small>{exercise.target} · {exercise.secondary[0] ?? "—"}</small></span>
+                <span className="exercise-icon"><Swords size={18} /></span>
+                <span className="exercise-name"><strong>{exercise.name}</strong><small>{exercise.target} · {exercise.secondary[0] ?? "—"} · +60 XP</small></span>
                 <span className="prescription">{exercise.prescription}</span>
                 <span className="rest"><Timer size={14} /> {exercise.restSeconds}s</span>
               </div>
@@ -1761,6 +1881,22 @@ function ActiveWorkoutSession({
     onExit();
   };
 
+  const liveSyncedSessions = withCurrentSets(exerciseSessions, exerciseIndex, sets);
+  const liveSetCount = liveSyncedSessions.reduce(
+    (sum, s) => sum + s.sets.filter((set) => workingSet(set)).length,
+    0,
+  );
+  const liveVolume = liveSyncedSessions.reduce(
+    (sum, s) =>
+      sum + s.sets.reduce((inner, set) => (workingSet(set) ? inner + set.weight * set.reps : inner), 0),
+    0,
+  );
+  const liveXp = calculateSessionXp({
+    setCount: liveSetCount,
+    volume: liveVolume,
+    durationSeconds: elapsed,
+  }).total;
+
   return (
     <div className="active-workout">
       <header className="active-header">
@@ -1769,11 +1905,15 @@ function ActiveWorkoutSession({
           <span>{workout.name}</span>
           <strong>{formatTime(elapsed)}</strong>
         </div>
-        <button className="icon-button"><MoreHorizontal size={20} /></button>
+        <div className="active-header-right">
+          <span className="live-xp-pill">
+            <Zap size={13} fill="currentColor" /> +{liveXp} XP
+          </span>
+        </div>
       </header>
       <div className="workout-progress">
         <div style={{ width: `${((exerciseIndex + 1) / workout.exercises.length) * 100}%` }} />
-        <span>{exerciseIndex + 1} of {workout.exercises.length} exercises</span>
+        <span>Quest Stage {exerciseIndex + 1} of {workout.exercises.length}</span>
       </div>
       <main className="active-content">
         <section className="active-exercise-head">
@@ -1984,6 +2124,8 @@ function ActiveWorkoutSession({
 }
 
 export function WorkoutSummary({ onDone }: { onDone: () => void }) {
+  const { rpg } = useHunterRpg();
+
   const summary = useMemo(() => {
     if (typeof window === "undefined") return null;
     const raw = window.sessionStorage.getItem("forge:last-session");
@@ -2006,34 +2148,81 @@ export function WorkoutSummary({ onDone }: { onDone: () => void }) {
   if (!summary) {
     return (
       <main className="summary-screen">
-        <section className="summary-card reveal">
-          <h1>Session saved.</h1>
-          <p>Your workout was logged to Firebase.</p>
-          <button className="primary-button" onClick={onDone}>Done <ArrowRight size={17} /></button>
+        <section className="summary-card anime-summary-card reveal">
+          <div className="anime-summary-banner">
+            <img src="/anime/level-up-awakening.jpg" alt="" />
+            <div className="anime-summary-scrim" />
+          </div>
+          <div className="anime-summary-body">
+            <span className="system-alert-pill"><Zap size={13} fill="currentColor" /> Quest Logged</span>
+            <h1>Quest Cleared.</h1>
+            <p>Your training session was synced to the Hunter System.</p>
+            <div className="summary-actions">
+              <Link className="outline-button" href="/achievements">Level & Relics</Link>
+              <button className="anime-cta-button" onClick={onDone}>Continue <ArrowRight size={17} /></button>
+            </div>
+          </div>
         </section>
       </main>
     );
   }
 
+  const earnedXp = calculateSessionXp({
+    setCount: summary.setCount,
+    volume: summary.volume,
+    durationSeconds: summary.durationSeconds,
+  });
+
   return (
     <main className="summary-screen">
-      <section className="summary-card reveal">
-        <span className="eyebrow">Workout complete</span>
-        <h1>You showed up.<br /><em>That counts.</em></h1>
-        <RunnerDoodle className="summary-runner" />
-        <div className="summary-time">{formatTime(summary.durationSeconds)} <small>training time</small></div>
-        <div className="summary-stats">
-          <div><strong>{summary.setCount}</strong><span>sets</span></div>
-          <div><strong>{formatVolume(summary.volume)}</strong><span>kg volume</span></div>
-          <div><strong>{summary.exerciseCount}</strong><span>exercises</span></div>
+      <section className="summary-card anime-summary-card reveal">
+        <div className="anime-summary-banner">
+          <img src="/anime/level-up-awakening.jpg" alt="" />
+          <div className="anime-summary-scrim" />
+          <span className="system-alert-pill summary-pill">
+            <Zap size={13} fill="currentColor" /> Daily Quest Complete · +{earnedXp.total} XP
+          </span>
         </div>
-        <div className="summary-muscles">
-          <span>{summary.workoutName}</span>
-          <p>{summary.focus}</p>
-        </div>
-        <div className="summary-actions">
-          <Link className="outline-button" href="/history">View history</Link>
-          <button className="primary-button" onClick={onDone}>Done <ArrowRight size={17} /></button>
+
+        <div className="anime-summary-body">
+          <h1>Quest Cleared.<br /><em>Power Awakened.</em></h1>
+          <div className="summary-time">{formatTime(summary.durationSeconds)} <small>combat duration</small></div>
+
+          <div className="summary-xp-panel">
+            <div className="summary-xp-head">
+              <div>
+                <span>{rpg.rank.code}-Rank · {rpg.rank.title}</span>
+                <strong>LV. {rpg.level}</strong>
+              </div>
+              <b>+{earnedXp.total} XP Earned</b>
+            </div>
+            <div className="anime-xp-track is-large">
+              <i style={{ width: `${rpg.xpProgressPct}%` }} />
+            </div>
+            <div className="summary-xp-breakdown">
+              <span>Quest Clear +{earnedXp.questClearXp}</span>
+              <span>Sets +{earnedXp.setsXp}</span>
+              <span>Volume +{earnedXp.volumeXp}</span>
+              <span>Focus +{earnedXp.focusBonusXp}</span>
+            </div>
+          </div>
+
+          <div className="summary-stats">
+            <div><strong>{summary.setCount}</strong><span>sets</span></div>
+            <div><strong>{formatVolume(summary.volume)}</strong><span>kg volume</span></div>
+            <div><strong>{summary.exerciseCount}</strong><span>stages</span></div>
+          </div>
+
+          <div className="summary-muscles">
+            <span>{summary.workoutName}</span>
+            <p>{summary.focus}</p>
+          </div>
+
+          <div className="summary-actions">
+            <Link className="outline-button" href="/achievements"><Award size={16} /> Level & Relics</Link>
+            <Link className="outline-button" href="/history">History</Link>
+            <button className="anime-cta-button" onClick={onDone}>Continue <ArrowRight size={17} /></button>
+          </div>
         </div>
       </section>
     </main>
@@ -2153,22 +2342,25 @@ export function HistoryPage() {
   const plannedWorkout = selectedDate ? workoutForDate(activeProgram, workouts, selectedDate) : null;
   const plannedSlot = selectedDate ? programSlotForDate(activeProgram, selectedDate) : undefined;
   const plannedName = plannedWorkout?.name ?? plannedSlot?.label ?? "Workout";
-  const skippedCount = days.filter((day) => (
-    calendarDayKind({
-      date: new Date(year, month, day),
+  const dayRecords = days.map((day) => {
+    const date = new Date(year, month, day);
+    const kind = calendarDayKind({
+      date,
       today: now,
       program: activeProgram,
       trained: trained.has(day),
-    }) === "skipped"
-  )).length;
-
-  useEffect(() => {
-    if (selectedSession && !pickedSessionId) setPickedSessionId(selectedSession.id);
-  }, [pickedSessionId, selectedSession]);
-
-  useEffect(() => {
-    if (viewingCurrentMonth && selectedDay == null) setSelectedDay(new Date().getDate());
-  }, [selectedDay, viewingCurrentMonth]);
+    });
+    return { day, date, kind };
+  });
+  const trainedDaysList = dayRecords.filter((item) => item.kind === "trained").map((item) => item.day);
+  const skippedDaysList = dayRecords.filter((item) => item.kind === "skipped").map((item) => item.day);
+  const skippedCount = skippedDaysList.length;
+  const restDaysList = dayRecords.filter((item) => item.kind === "rest").map((item) => item.day);
+  const restDaysUpToToday = viewingCurrentMonth && todayDate != null
+    ? restDaysList.filter((day) => day <= todayDate)
+    : restDaysList;
+  const monthLabel = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(year, month, 1));
+  const monthShortLabel = new Intl.DateTimeFormat("en-US", { month: "short" }).format(new Date(year, month, 1));
 
   function shiftMonth(step: number) {
     const next = new Date(year, month + step, 1);
@@ -2179,34 +2371,16 @@ export function HistoryPage() {
     setPickedSessionId(null);
   }
 
-  if (completed.length === 0 && !activeProgram) {
-    return (
-      <div>
-        <PageIntro
-          eyebrow="Training journal"
-          title="Proof of work."
-          copy="Logged sets from your workouts show up here automatically."
-          action={
-            <ContextualAiActions
-              actions={[
-                { label: "Summarize my history", prompt: "Summarize my recent workout history from logged sessions." },
-                { label: "Am I consistent?", prompt: "How consistent has my training been? Use actual session dates." },
-              ]}
-            />
-          }
-        />
-        <div className="empty-state reveal delay-1">
-          <History size={40} />
-          <h3>No sessions yet</h3>
-          <p>Start a workout and enter weight and reps. That data is saved to history even if you finish later.</p>
-          <Link className="primary-button" href="/workouts">Create workout</Link>
-        </div>
-      </div>
-    );
-  }
+  const skippedArt = "/anime/history-skipped.jpg?v=2";
+  const restArt = "/anime/history-rest.jpg";
+  const statusBannerArt = dayKind === "skipped"
+    ? skippedArt
+    : dayKind === "rest"
+      ? restArt
+      : "/anime/hero-quest-training.jpg";
 
   return (
-    <div>
+    <div className="history-page">
       <PageIntro
         eyebrow="Training journal"
         title="Proof of work."
@@ -2220,50 +2394,241 @@ export function HistoryPage() {
           />
         }
       />
+
+      <section className="history-status-boxes reveal delay-1" aria-label="Monthly trained, skipped, and rest summary">
+        <button
+          type="button"
+          className={`history-status-box is-trained ${selectedSession ? "is-active" : ""}`}
+          disabled={trainedDaysList.length === 0}
+          onClick={() => {
+            const latest = trainedDaysList[trainedDaysList.length - 1];
+            if (latest) {
+              setSelectedDay(latest);
+              setPickedSessionId(null);
+            }
+          }}
+        >
+          <img
+            className="history-status-box-art"
+            src="/anime/history-trained.jpg"
+            alt=""
+            aria-hidden="true"
+          />
+          <span className="history-status-box-scrim" aria-hidden="true" />
+          <div className="history-status-box-head">
+            <span className="history-status-box-tag">
+              <Flame size={13} />
+              Quest Cleared · Trained
+            </span>
+          </div>
+          <div className="history-status-box-body">
+            <div className="history-status-box-metric">
+              <strong>{trainedDaysList.length}</strong>
+              <em>{trainedDaysList.length === 1 ? "Trained Day" : "Trained Days"}</em>
+            </div>
+            <div className="history-status-box-meta">
+              <span>
+                {monthSessions.length} {monthSessions.length === 1 ? "session" : "sessions"} logged in {monthShortLabel}
+              </span>
+              {trainedDaysList.length > 0 && (
+                <span className="history-status-box-jump">
+                  View latest <ArrowRight size={13} />
+                </span>
+              )}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className={`history-status-box is-skipped ${!selectedSession && dayKind === "skipped" ? "is-active" : ""}`}
+          disabled={skippedDaysList.length === 0}
+          onClick={() => {
+            const latest = skippedDaysList[skippedDaysList.length - 1];
+            if (latest) {
+              setSelectedDay(latest);
+              setPickedSessionId(null);
+            }
+          }}
+        >
+          <img
+            className="history-status-box-art"
+            src={skippedArt}
+            alt=""
+            aria-hidden="true"
+          />
+          <span className="history-status-box-scrim" aria-hidden="true" />
+          <div className="history-status-box-head">
+            <span className="history-status-box-tag">
+              <SkipForward size={13} />
+              {skippedCount > 0 ? "Penalty · Workout Skipped" : "Discipline Held · No Skips"}
+            </span>
+          </div>
+          <div className="history-status-box-body">
+            <div className="history-status-box-metric">
+              <strong>{skippedCount}</strong>
+              <em>{skippedCount === 1 ? "Skipped Day" : "Skipped Days"}</em>
+            </div>
+            <div className="history-status-box-meta">
+              <span>
+                {skippedCount > 0
+                  ? `${skippedCount} scheduled ${skippedCount === 1 ? "workout" : "workouts"} abandoned — momentum lost`
+                  : activeProgram
+                    ? `Zero missed commitments on ${activeProgram.name}`
+                    : "Activate a program to track skipped days"}
+              </span>
+              {skippedCount > 0 && (
+                <span className="history-status-box-jump">
+                  Face the setback <ArrowRight size={13} />
+                </span>
+              )}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className={`history-status-box is-rest ${!selectedSession && dayKind === "rest" ? "is-active" : ""}`}
+          disabled={restDaysList.length === 0}
+          onClick={() => {
+            const latest = (restDaysUpToToday.length ? restDaysUpToToday : restDaysList).at(-1);
+            if (latest) {
+              setSelectedDay(latest);
+              setPickedSessionId(null);
+            }
+          }}
+        >
+          <img
+            className="history-status-box-art"
+            src={restArt}
+            alt=""
+            aria-hidden="true"
+          />
+          <span className="history-status-box-scrim" aria-hidden="true" />
+          <div className="history-status-box-head">
+            <span className="history-status-box-tag">
+              <Moon size={13} />
+              Sanctuary · Rest Day
+            </span>
+          </div>
+          <div className="history-status-box-body">
+            <div className="history-status-box-metric">
+              <strong>{restDaysList.length}</strong>
+              <em>{restDaysList.length === 1 ? "Rest Day" : "Rest Days"}</em>
+            </div>
+            <div className="history-status-box-meta">
+              <span>
+                {restDaysList.length > 0
+                  ? `Recovery reserved on ${activeProgram?.name ?? "your calendar"}`
+                  : activeProgram
+                    ? `No rest days on ${activeProgram.name} this month`
+                    : "Activate a program to mark rest days"}
+              </span>
+              {restDaysList.length > 0 && (
+                <span className="history-status-box-jump">
+                  Enter sanctuary <ArrowRight size={13} />
+                </span>
+              )}
+            </div>
+          </div>
+        </button>
+      </section>
+
       <section className="history-grid">
         <article className="calendar-card paper-panel reveal delay-1">
           <div className="calendar-header">
             <button type="button" aria-label="Previous month" onClick={() => shiftMonth(-1)}><ArrowLeft size={17} /></button>
             <h2>
               <CalendarDays size={18} />
-              {new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(year, month, 1))}
+              {monthLabel}
             </h2>
             <button type="button" aria-label="Next month" onClick={() => shiftMonth(1)}><ArrowRight size={17} /></button>
           </div>
           <div className="calendar-weekdays">{["M", "T", "W", "T", "F", "S", "S"].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}</div>
           <div className="calendar-days">
             {Array.from({ length: firstWeekday }).map((_, index) => <i key={`pad-${index}`} />)}
-            {days.map((day) => {
-              const date = new Date(year, month, day);
-              const kind = calendarDayKind({
-                date,
-                today: now,
-                program: activeProgram,
-                trained: trained.has(day),
-              });
+            {dayRecords.map(({ day, kind }) => {
               const isToday = todayDate === day;
               return (
                 <button
                   key={day}
                   type="button"
                   className={`${kind} ${isToday ? "is-today" : ""} ${focusDay === day ? "selected" : ""}`}
+                  aria-label={`${monthShortLabel} ${day}${kind !== "open" ? `, ${kind}` : ""}`}
                   onClick={() => {
                     setSelectedDay(day);
                     setPickedSessionId(null);
                   }}
                 >
-                  <span>{day}</span>
-                  {kind === "trained" && <Dumbbell size={12} />}
-                  {kind === "skipped" && <SkipForward size={12} />}
-                  {kind === "rest" && <Moon size={12} />}
+                  {kind === "trained" && (
+                    <>
+                      <img
+                        className="calendar-day-art"
+                        src="/anime/history-trained.jpg"
+                        alt=""
+                        aria-hidden="true"
+                        loading="lazy"
+                      />
+                      <span className="calendar-day-scrim" aria-hidden="true" />
+                    </>
+                  )}
+                  {kind === "skipped" && (
+                    <>
+                      <img
+                        className="calendar-day-art"
+                        src={skippedArt}
+                        alt=""
+                        aria-hidden="true"
+                        loading="lazy"
+                      />
+                      <span className="calendar-day-scrim" aria-hidden="true" />
+                    </>
+                  )}
+                  {kind === "rest" && (
+                    <>
+                      <img
+                        className="calendar-day-art"
+                        src={restArt}
+                        alt=""
+                        aria-hidden="true"
+                        loading="lazy"
+                      />
+                      <span className="calendar-day-scrim" aria-hidden="true" />
+                    </>
+                  )}
+                  <span className="calendar-day-num">{day}</span>
+                  {kind === "trained" && (
+                    <span className="calendar-day-badge" aria-hidden="true">
+                      <Flame size={11} />
+                    </span>
+                  )}
+                  {kind === "skipped" && (
+                    <span className="calendar-day-badge" aria-hidden="true">
+                      <SkipForward size={11} />
+                    </span>
+                  )}
+                  {kind === "rest" && (
+                    <span className="calendar-day-badge" aria-hidden="true">
+                      <Moon size={11} />
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
           <div className="calendar-key">
-            <span><i className="key-trained" /> Trained</span>
-            <span><i className="key-skipped" /> Skipped</span>
-            <span><i className="key-rest" /> Rest</span>
+            <span className="key-swatch-item">
+              <img className="key-thumb is-trained" src="/anime/history-trained.jpg" alt="" aria-hidden="true" />
+              Trained
+            </span>
+            <span className="key-swatch-item">
+              <img className="key-thumb is-skipped" src={skippedArt} alt="" aria-hidden="true" />
+              Skipped
+            </span>
+            <span className="key-swatch-item">
+              <img className="key-thumb is-rest" src={restArt} alt="" aria-hidden="true" />
+              Rest
+            </span>
             <span><i className="key-today" /> Today</span>
             <strong><Dumbbell size={13} /> {monthSessions.length} sessions{skippedCount ? ` · ${skippedCount} skipped` : ""}</strong>
           </div>
@@ -2284,35 +2649,73 @@ export function HistoryPage() {
                 ))}
               </div>
             )}
-            <HistorySessionCard session={selectedSession} workouts={workouts} />
+            <HistorySessionCard key={selectedSession.id} session={selectedSession} workouts={workouts} />
           </div>
         ) : selectedDate ? (
           <article className={`history-day-status paper-panel reveal delay-1 is-${dayKind}`}>
-            {dayKind === "skipped" ? <SkipForward size={28} /> : dayKind === "rest" ? <Moon size={28} /> : <CalendarDays size={28} />}
-            <span className="eyebrow">{formatShortDate(selectedDate)}</span>
-            <h3>
-              {dayKind === "skipped"
-                ? `Skipped ${plannedName}`
-                : dayKind === "rest"
-                  ? "Rest day"
-                  : dayKind === "planned"
-                    ? plannedName
-                    : "No session logged"}
-            </h3>
-            <p>
-              {dayKind === "skipped"
-                ? `${plannedName} was on your program and did not get logged.`
-                : dayKind === "rest"
-                  ? activeProgram
-                    ? `${activeProgram.name} keeps this day for recovery.`
-                    : "No workout is assigned for this day."
-                  : dayKind === "planned"
-                    ? `${plannedName} is scheduled. Log it when you train.`
-                    : "Nothing is saved for this date."}
-            </p>
-            {dayKind === "planned" && plannedWorkout && (
-              <Link className="primary-button" href="/">Start {plannedWorkout.name}</Link>
-            )}
+            <div className="history-day-banner" aria-hidden="true">
+              <img src={statusBannerArt} alt="" />
+              <div className="history-day-banner-scrim" />
+              <span className={`history-day-pill is-${dayKind}`}>
+                {dayKind === "skipped" ? (
+                  <>
+                    <SkipForward size={13} /> Penalty · Discipline Broken
+                  </>
+                ) : dayKind === "rest" ? (
+                  <>
+                    <Moon size={13} /> Sanctuary · Rest Day
+                  </>
+                ) : dayKind === "planned" ? (
+                  <>
+                    <CalendarDays size={13} /> Scheduled Quest
+                  </>
+                ) : (
+                  <>
+                    <CalendarDays size={13} /> Open Gate
+                  </>
+                )}
+              </span>
+            </div>
+            <div className="history-day-body">
+              <span className="eyebrow">{formatShortDate(selectedDate)}</span>
+              <h3>
+                {dayKind === "skipped"
+                  ? `You Skipped ${plannedName}`
+                  : dayKind === "rest"
+                    ? "Rest Sanctuary"
+                    : dayKind === "planned"
+                      ? plannedName
+                      : completed.length === 0
+                        ? "Begin Your Proof of Work"
+                        : "No Session Logged"}
+              </h3>
+              <p>
+                {dayKind === "skipped"
+                  ? `${plannedName} was a commitment on your program. You let it pass unlogged — XP and momentum were lost. Redeem the day and make it right.`
+                  : dayKind === "rest"
+                    ? activeProgram
+                      ? `${activeProgram.name} reserves this day for earned recovery and adaptation.`
+                      : "No workout is assigned for this day."
+                    : dayKind === "planned"
+                      ? `${plannedName} is scheduled for this date. Log sets when you step into the gym.`
+                      : completed.length === 0
+                        ? "Start a workout and enter weight and reps. Logged sets automatically unlock your Trained days here."
+                        : "Nothing was logged for this date."}
+              </p>
+              {dayKind === "skipped" && plannedWorkout ? (
+                <Link className="anime-cta-button" href="/">
+                  Redeem · Make Up {plannedWorkout.name} <ArrowRight size={16} />
+                </Link>
+              ) : dayKind === "planned" && plannedWorkout ? (
+                <Link className="anime-cta-button" href="/">
+                  Start {plannedWorkout.name} <ArrowRight size={16} />
+                </Link>
+              ) : completed.length === 0 ? (
+                <Link className="anime-cta-button" href="/workouts">
+                  Create Workout <ArrowRight size={16} />
+                </Link>
+              ) : null}
+            </div>
           </article>
         ) : null}
       </section>
@@ -2680,15 +3083,17 @@ export function RecordsPage() {
         action={coachActions}
       />
       {latest && (
-        <section className="records-hero reveal delay-1">
-          <div>
-            <Sparkles size={24} />
-            <span>Latest record</span>
+        <section className="records-hero anime-records-hero reveal delay-1">
+          <div className="anime-records-bg">
+            <img src="/anime/ach-iron-titan.jpg" alt="" />
+            <div className="anime-records-scrim" />
+          </div>
+          <div className="anime-records-copy">
+            <span className="system-alert-pill"><Sparkles size={13} /> Limit Broken · +125 XP</span>
             <h2>{latest.exercise}</h2>
             <strong>{displayRecordValue(latest.value)}</strong>
-            <p>{new Date(latest.achievedAt).toLocaleDateString()} · {latest.type} PR</p>
+            <p>{new Date(latest.achievedAt).toLocaleDateString()} · {latest.type} S-Rank PR</p>
           </div>
-          <DumbbellDoodle />
         </section>
       )}
       {recordsToolbar}
@@ -2988,7 +3393,14 @@ export function SettingsPage() {
               {saving ? "Saving…" : "Save profile"}
             </button>
           </div>
-          <div className="settings-section"><h2>Appearance</h2><div className="theme-options"><button className={!dark ? "active" : ""} onClick={() => setDark(false)}><Sun size={20} /> Light</button><button className={dark ? "active" : ""} onClick={() => setDark(true)}><Moon size={20} /> Dark</button></div></div>
+          <div className="settings-section">
+            <h2>Transformation Arc</h2>
+            <p>Pick your challenge horizon—21, 30, 66, 75, 90, 180, 365 days, or an endless career.</p>
+            <div style={{ marginTop: 14 }}>
+              <ArcDurationPicker compact />
+            </div>
+          </div>
+          <div className="settings-section"><h2>Appearance</h2><div className="theme-options"><button className={dark ? "active" : ""} onClick={() => setDark(true)}><Moon size={20} /> Shadow Anime (Dark)</button><button className={!dark ? "active" : ""} onClick={() => setDark(false)}><Sun size={20} /> Dawn Anime (Light)</button></div></div>
           {coach && (
             <div className="settings-section">
               <h2>Coach</h2>

@@ -10,12 +10,16 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { doc, getDoc, setDoc } from "firebase/firestore";
+import { getFirebaseDb } from "@/src/lib/firebase/client";
 import { compositionReportsSummary } from "@/src/lib/body-composition";
 import { applyPendingWrite, executeCoachTool } from "@/src/lib/coach/execute-tools";
 import {
   capCoachContents,
   lastThreadStorageKey,
-  sanitizeStoredMessages,
+  loadLocalCoachThreads,
+   sanitizeStoredMessages,
+  saveLocalCoachThreads,
   stripCoachInlineData,
   threadPreview,
   threadTitleFromPrompt,
@@ -180,11 +184,28 @@ function applyThread(thread: StoredCoachThread) {
   };
 }
 
+function syncBackupStateDoc(uid: string, threads: StoredCoachThread[]) {
+  const firestore = getFirebaseDb();
+  if (!firestore) return;
+  const slim = threads.slice(0, 20).map((t) => ({
+    id: t.id,
+    title: t.title,
+    preview: t.preview,
+    createdAt: t.createdAt,
+    updatedAt: t.updatedAt,
+    messages: sanitizeStoredMessages(t.messages ?? []).slice(-30),
+    contents: capCoachContents(t.contents ?? []).slice(-24),
+  }));
+  void setDoc(doc(firestore, "users", uid, "state", "coachHistory"), {
+    threads: slim,
+    updatedAt: new Date().toISOString(),
+  }).catch(() => undefined);
+}
+
 export function CoachProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const data = useUserData();
   const dataRef = useRef(data);
-  dataRef.current = data;
   const pageRef = useRef<CoachPageContext>({ currentPage: "home" });
 
   const [open, setOpen] = useState(false);
@@ -198,72 +219,177 @@ export function CoachProvider({ children }: { children: ReactNode }) {
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [pageContext, setPageContextState] = useState<CoachPageContext>({ currentPage: "home" });
   const [autoApply, setAutoApplyState] = useState(false);
+
   const contentsRef = useRef(contents);
+  const messagesRef = useRef(messages);
   const activeThreadRef = useRef(activeThreadId);
   const threadsMap = useRef(new Map<string, StoredCoachThread>());
+  const deletedIdsRef = useRef(new Set<string>());
   const hydrating = useRef(false);
   const restored = useRef(false);
-  contentsRef.current = contents;
-  activeThreadRef.current = activeThreadId;
 
   useEffect(() => {
-    setAutoApplyState(window.localStorage.getItem(AUTO_KEY) === "1");
+    dataRef.current = data;
+    contentsRef.current = contents;
+    messagesRef.current = messages;
+    activeThreadRef.current = activeThreadId;
+  }, [activeThreadId, contents, data, messages]);
+
+  useEffect(() => {
+    const savedAuto = window.localStorage.getItem(AUTO_KEY) === "1";
+    queueMicrotask(() => setAutoApplyState(savedAuto));
+  }, []);
+
+  const syncSummaryList = useCallback((uid?: string) => {
+    const all = [...threadsMap.current.values()].sort((a, b) =>
+      (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""),
+    );
+    setThreads(all.map(summarizeThread));
+    if (uid) {
+      saveLocalCoachThreads(uid, all);
+    }
+    return all;
   }, []);
 
   useEffect(() => {
     if (!user) {
       threadsMap.current = new Map();
-      setThreads([]);
-      setMessages([]);
-      setContents([]);
-      setActiveThreadId(null);
+      deletedIdsRef.current = new Set();
+      queueMicrotask(() => {
+        setThreads([]);
+        setMessages([]);
+        setContents([]);
+        setActiveThreadId(null);
+      });
       restored.current = false;
       return;
     }
-    restored.current = false;
-    return subscribeCoachThreads(user.uid, (next) => {
-      threadsMap.current = new Map(next.map((thread) => [thread.id, thread]));
-      setThreads(next.map(summarizeThread));
-      if (restored.current) return;
-      restored.current = true;
-      const lastId = window.localStorage.getItem(lastThreadStorageKey(user.uid));
-      const last = lastId ? next.find((thread) => thread.id === lastId) : undefined;
-      if (!last) return;
-      hydrating.current = true;
-      setActiveThreadId(last.id);
-      const loaded = applyThread(last);
-      setMessages(loaded.messages);
-      setContents(loaded.contents);
-      queueMicrotask(() => {
-        hydrating.current = false;
-      });
-    });
-  }, [user]);
 
+    const uid = user.uid;
+    restored.current = false;
+
+    // 1. Hydrate immediately from localStorage so history is always instant and never empty on reload
+    const localThreads = loadLocalCoachThreads(uid);
+    const nextMap = new Map<string, StoredCoachThread>();
+    for (const item of localThreads) {
+      nextMap.set(item.id, item);
+    }
+    threadsMap.current = nextMap;
+
+    queueMicrotask(() => {
+      const ordered = [...nextMap.values()].sort((a, b) =>
+        (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""),
+      );
+      setThreads(ordered.map(summarizeThread));
+
+      const lastId = window.localStorage.getItem(lastThreadStorageKey(uid));
+      const initial = (lastId ? nextMap.get(lastId) : undefined) ?? ordered[0];
+      if (initial) {
+        restored.current = true;
+        hydrating.current = true;
+        activeThreadRef.current = initial.id;
+        setActiveThreadId(initial.id);
+        const loaded = applyThread(initial);
+        setMessages(loaded.messages);
+        setContents(loaded.contents);
+        queueMicrotask(() => {
+          hydrating.current = false;
+        });
+      }
+    });
+
+    // 2. Also load backup state/coachHistory doc in case user switched browsers
+    const firestore = getFirebaseDb();
+    if (firestore) {
+      void getDoc(doc(firestore, "users", uid, "state", "coachHistory"))
+        .then((snap) => {
+          if (!snap.exists()) return;
+          const backup = (snap.data() as { threads?: StoredCoachThread[] }).threads ?? [];
+          let changed = false;
+          for (const remote of backup) {
+            if (!remote?.id || deletedIdsRef.current.has(remote.id)) continue;
+            const cur = threadsMap.current.get(remote.id);
+            if (!cur || (remote.updatedAt ?? "") > (cur.updatedAt ?? "")) {
+              threadsMap.current.set(remote.id, remote);
+              changed = true;
+            }
+          }
+          if (changed) {
+            const merged = syncSummaryList(uid);
+            if (!restored.current && merged[0]) {
+              restored.current = true;
+              hydrating.current = true;
+              activeThreadRef.current = merged[0].id;
+              setActiveThreadId(merged[0].id);
+              const loaded = applyThread(merged[0]);
+              setMessages(loaded.messages);
+              setContents(loaded.contents);
+              queueMicrotask(() => {
+                hydrating.current = false;
+              });
+            }
+          }
+        })
+        .catch(() => undefined);
+    }
+
+    // 3. Subscribe to coachThreads subcollection without wiping local threads if empty/blocked
+    return subscribeCoachThreads(uid, (remoteList) => {
+      if (!remoteList.length) return;
+      let changed = false;
+      for (const remote of remoteList) {
+        if (deletedIdsRef.current.has(remote.id)) continue;
+        const cur = threadsMap.current.get(remote.id);
+        if (!cur || (remote.updatedAt ?? "") > (cur.updatedAt ?? "")) {
+          threadsMap.current.set(remote.id, remote);
+          changed = true;
+        }
+      }
+      if (!changed && restored.current) return;
+      const merged = syncSummaryList(uid);
+      if (!restored.current && merged.length > 0) {
+        restored.current = true;
+        const lastId = window.localStorage.getItem(lastThreadStorageKey(uid));
+        const target = (lastId ? threadsMap.current.get(lastId) : undefined) ?? merged[0];
+        if (target) {
+          hydrating.current = true;
+          activeThreadRef.current = target.id;
+          setActiveThreadId(target.id);
+          const loaded = applyThread(target);
+          setMessages(loaded.messages);
+          setContents(loaded.contents);
+          queueMicrotask(() => {
+            hydrating.current = false;
+          });
+        }
+      }
+    });
+  }, [syncSummaryList, user]);
+
+  // Persist every active thread change synchronously to localStorage + async to Firestore
   useEffect(() => {
     if (!user || hydrating.current || !activeThreadId || messages.length === 0) return;
+    const uid = user.uid;
+    const existing = threadsMap.current.get(activeThreadId);
+    const firstUser = messages.find((message) => message.role === "user")?.text ?? "";
+    const thread: StoredCoachThread = {
+      id: activeThreadId,
+      title: existing?.title || threadTitleFromPrompt(firstUser),
+      preview: threadPreview(messages),
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      messages: sanitizeStoredMessages(messages),
+      contents: capCoachContents(contents),
+    };
+    threadsMap.current.set(activeThreadId, thread);
+    const all = syncSummaryList(uid);
+
     const handle = window.setTimeout(() => {
-      if (hydrating.current || !activeThreadId || messages.length === 0) return;
-      const existing = threadsMap.current.get(activeThreadId);
-      const firstUser = messages.find((message) => message.role === "user")?.text ?? "";
-      const thread: StoredCoachThread = {
-        id: activeThreadId,
-        title: existing?.title || threadTitleFromPrompt(firstUser),
-        preview: threadPreview(messages),
-        createdAt: existing?.createdAt ?? new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        messages,
-        contents: capCoachContents(contents),
-      };
-      threadsMap.current.set(activeThreadId, thread);
-      setThreads((current) => {
-        const summary = summarizeThread(thread);
-        return [summary, ...current.filter((item) => item.id !== thread.id)];
-      });
-      void saveCoachThread(user.uid, thread).catch(() => undefined);
-    }, 280);
+      void saveCoachThread(uid, thread).catch(() => undefined);
+      syncBackupStateDoc(uid, all);
+    }, 200);
     return () => window.clearTimeout(handle);
-  }, [user, activeThreadId, messages, contents]);
+  }, [user, activeThreadId, messages, contents, syncSummaryList]);
 
   const setPageContext = useCallback((context: CoachPageContext) => {
     pageRef.current = context;
@@ -288,6 +414,7 @@ export function CoachProvider({ children }: { children: ReactNode }) {
 
   const newChat = useCallback(() => {
     hydrating.current = true;
+    activeThreadRef.current = null;
     setActiveThreadId(null);
     setMessages([]);
     setContents([]);
@@ -303,12 +430,13 @@ export function CoachProvider({ children }: { children: ReactNode }) {
     hydrating.current = true;
     setError(null);
     const cached = threadsMap.current.get(id);
-    const thread = cached ?? await getCoachThread(user.uid, id);
+    const thread = cached ?? await getCoachThread(user.uid, id).catch(() => null);
     if (!thread) {
       hydrating.current = false;
       return;
     }
     threadsMap.current.set(thread.id, thread);
+    activeThreadRef.current = thread.id;
     setActiveThreadId(thread.id);
     const loaded = applyThread(thread);
     setMessages(loaded.messages);
@@ -321,11 +449,15 @@ export function CoachProvider({ children }: { children: ReactNode }) {
 
   const deleteThread = useCallback(async (id: string) => {
     if (!user) return;
+    deletedIdsRef.current.add(id);
     threadsMap.current.delete(id);
-    setThreads((current) => current.filter((thread) => thread.id !== id));
-    if (activeThreadRef.current === id) newChat();
+    const all = syncSummaryList(user.uid);
+    if (activeThreadRef.current === id) {
+      newChat();
+    }
+    syncBackupStateDoc(user.uid, all);
     await deleteCoachThread(user.uid, id).catch(() => undefined);
-  }, [newChat, user]);
+  }, [newChat, syncSummaryList, user]);
 
   const runTurn = useCallback(async (nextContents: CoachContent[], images?: CoachImageAttachment[]) => {
     const persistable = stripCoachInlineData(nextContents);
@@ -333,7 +465,7 @@ export function CoachProvider({ children }: { children: ReactNode }) {
     contentsRef.current = persistable;
     setBusy(true);
     setError(null);
-    setThinking(null);
+    setThinking("Connecting to Hunter System AI…");
     try {
       let current = nextContents;
       const collectedWrites: PendingWrite[] = [];
@@ -391,7 +523,7 @@ export function CoachProvider({ children }: { children: ReactNode }) {
           };
           const responseParts: CoachPart[] = [];
           for (const call of json.functionCalls) {
-            setThinking(TOOL_THINKING[call.name] ?? "Working through your training data…");
+            setThinking(TOOL_THINKING[call.name] ?? "Analyzing your training data…");
             const result = await executeCoachTool(call.name, call.args, dataRef.current);
             if (result.pendingWrite) {
               if (autoApply) {
@@ -450,7 +582,7 @@ export function CoachProvider({ children }: { children: ReactNode }) {
       }
       setError("Coach got stuck looking up data. Try a narrower question.");
     } catch {
-      setError("Coach could not reach Gemini.");
+      setError("Coach could not reach Gemini. Check your network or API configuration.");
     } finally {
       setBusy(false);
       setThinking(null);
@@ -463,26 +595,46 @@ export function CoachProvider({ children }: { children: ReactNode }) {
     if ((!trimmed && images.length === 0) || busy) return;
     const text = trimmed || "Read this body composition report and save every number into my body analysis.";
     if (pageRef.current.currentPage !== "ai" && !isAiSurface()) setOpen(true);
-    if (!activeThreadRef.current) {
-      const id = crypto.randomUUID();
-      activeThreadRef.current = id;
-      setActiveThreadId(id);
-      rememberThread(id);
+
+    let threadId = activeThreadRef.current;
+    if (!threadId) {
+      threadId = crypto.randomUUID();
+      activeThreadRef.current = threadId;
+      setActiveThreadId(threadId);
+      rememberThread(threadId);
     }
-    setMessages((current) => [
-      ...current,
-      {
-        id: crypto.randomUUID(),
-        role: "user",
-        text,
-        blocks: [],
-        createdAt: new Date().toISOString(),
-        attachments: images.map((image) => ({ mimeType: image.mimeType, preview: image.preview })),
-      },
-    ]);
+
+    const userMsg: CoachMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      text,
+      blocks: [],
+      createdAt: new Date().toISOString(),
+      attachments: images.map((image) => ({ mimeType: image.mimeType, preview: image.preview })),
+    };
+
+    const nextMessages = [...messagesRef.current, userMsg];
+    setMessages(nextMessages);
+
+    // Immediately record thread entry in history so user sees it right away
+    if (user) {
+      const existing = threadsMap.current.get(threadId);
+      const immediateThread: StoredCoachThread = {
+        id: threadId,
+        title: existing?.title || threadTitleFromPrompt(text),
+        preview: threadPreview(nextMessages),
+        createdAt: existing?.createdAt ?? new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        messages: sanitizeStoredMessages(nextMessages),
+        contents: capCoachContents(contentsRef.current),
+      };
+      threadsMap.current.set(threadId, immediateThread);
+      syncSummaryList(user.uid);
+    }
+
     const parts: CoachPart[] = [{ text: images.length ? `${text}\n\n[Attached ${images.length} body composition photo${images.length > 1 ? "s" : ""}.]` : text }];
     await runTurn([...contentsRef.current, { role: "user", parts }], images);
-  }, [busy, rememberThread, runTurn]);
+  }, [busy, rememberThread, runTurn, syncSummaryList, user]);
 
   const confirmWrite = useCallback(async (write: PendingWrite) => {
     if (busy) return;

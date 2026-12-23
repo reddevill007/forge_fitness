@@ -24,6 +24,7 @@ import { compositionDateLabel, compositionSummary } from "@/src/lib/body-composi
 import type { BodyCompositionWrite } from "@/src/lib/body-composition";
 import { resolveDatasetMedia } from "@/src/lib/dataset-media";
 import { fetchExercise } from "@/src/lib/exercises-client";
+import { CoachMarkdown } from "@/src/components/coach/coach-markdown";
 import { useCoach } from "@/src/lib/coach/context";
 import { useUserData } from "@/src/lib/firebase/user-data-context";
 import type { CoachAction, CoachBlock, PendingWrite, WorkoutPreviewExercise } from "@/src/lib/coach/types";
@@ -336,7 +337,11 @@ function CoachExerciseCard({ block }: { block: Extract<CoachBlock, { type: "exer
 export function CoachBlockView({ block }: { block: CoachBlock }) {
   switch (block.type) {
     case "text":
-      return <p className="coach-text">{block.text}</p>;
+      return (
+        <div className="coach-text coach-text-surface">
+          <CoachMarkdown text={block.text} />
+        </div>
+      );
     case "pr_card": {
       const headline = block.estimated1RM ?? block.weight;
       return (

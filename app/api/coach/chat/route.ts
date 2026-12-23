@@ -15,13 +15,22 @@ function asContents(contents: CoachContent[]) {
   }));
 }
 
+function partMeta(part: CoachPart) {
+  return {
+    ...(part.thought ? { thought: true } : {}),
+    ...(part.thoughtSignature ? { thoughtSignature: part.thoughtSignature } : {}),
+  };
+}
+
 function toGeminiPart(part: CoachPart) {
+  const meta = partMeta(part);
   if ("inlineData" in part && part.inlineData?.data) {
     return {
       inlineData: {
         mimeType: part.inlineData.mimeType || "image/jpeg",
         data: part.inlineData.data,
       },
+      ...meta,
     };
   }
   if ("functionCall" in part) {
@@ -31,6 +40,7 @@ function toGeminiPart(part: CoachPart) {
         name: part.functionCall.name,
         args: part.functionCall.args,
       },
+      ...meta,
     };
   }
   if ("functionResponse" in part) {
@@ -40,9 +50,12 @@ function toGeminiPart(part: CoachPart) {
         name: part.functionResponse.name,
         response: part.functionResponse.response,
       },
+      ...meta,
     };
   }
-  if ("text" in part && part.text) return { text: part.text };
+  if ("text" in part && (part.text || part.thought || part.thoughtSignature)) {
+    return { text: part.text ?? "", ...meta };
+  }
   return null;
 }
 
@@ -68,14 +81,22 @@ function injectImages(contents: CoachContent[], images: CoachChatRequest["images
   return next;
 }
 
+function geminiPartMeta(part: Record<string, unknown>) {
+  return {
+    ...(part.thought === true ? { thought: true as const } : {}),
+    ...(typeof part.thoughtSignature === "string" && part.thoughtSignature
+      ? { thoughtSignature: part.thoughtSignature }
+      : {}),
+  };
+}
+
 function fromGeminiParts(parts: Array<Record<string, unknown>> | undefined): CoachPart[] {
   if (!parts?.length) return [];
   const mapped: CoachPart[] = [];
   for (const part of parts) {
-    if (typeof part.text === "string" && part.text) {
-      mapped.push({ text: part.text });
-    }
+    const meta = geminiPartMeta(part);
     const call = part.functionCall as { id?: string; name?: string; args?: Record<string, unknown> } | undefined;
+    const response = part.functionResponse as { id?: string; name?: string; response?: Record<string, unknown> } | undefined;
     if (call?.name) {
       mapped.push({
         functionCall: {
@@ -83,9 +104,10 @@ function fromGeminiParts(parts: Array<Record<string, unknown>> | undefined): Coa
           name: call.name,
           args: call.args ?? {},
         },
+        ...meta,
       });
+      continue;
     }
-    const response = part.functionResponse as { id?: string; name?: string; response?: Record<string, unknown> } | undefined;
     if (response?.name) {
       mapped.push({
         functionResponse: {
@@ -93,10 +115,38 @@ function fromGeminiParts(parts: Array<Record<string, unknown>> | undefined): Coa
           name: response.name,
           response: response.response ?? {},
         },
+        ...meta,
       });
+      continue;
+    }
+    if (typeof part.text === "string" && (part.text || meta.thought || meta.thoughtSignature)) {
+      mapped.push({ text: part.text, ...meta });
+    } else if (meta.thoughtSignature) {
+      mapped.push({ text: "", ...meta });
     }
   }
   return mapped;
+}
+
+function repairUnsignedToolTurns(contents: CoachContent[]): CoachContent[] {
+  const repaired: CoachContent[] = [];
+  let skipResponses = false;
+  for (const content of contents) {
+    const unsignedCall = content.role === "model" && content.parts.some((part) => (
+      "functionCall" in part && !part.thoughtSignature
+    ));
+    if (unsignedCall) {
+      skipResponses = true;
+      continue;
+    }
+    if (skipResponses) {
+      const onlyResponses = content.parts.length > 0 && content.parts.every((part) => "functionResponse" in part);
+      if (onlyResponses) continue;
+      skipResponses = false;
+    }
+    repaired.push(content);
+  }
+  return repaired;
 }
 
 export async function POST(request: Request) {
@@ -119,7 +169,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Missing conversation." } satisfies CoachChatResponse, { status: 400 });
   }
 
-  const contents = injectImages(body.contents, body.images);
+  const contents = injectImages(repairUnsignedToolTurns(body.contents), body.images);
   const hasImages = contents.some((content) => content.parts.some((part) => "inlineData" in part && part.inlineData?.data));
   const forceScanTool = Boolean(body.forceScanTool && hasImages);
 

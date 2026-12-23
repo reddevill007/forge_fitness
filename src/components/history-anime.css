@@ -1,0 +1,742 @@
+/* Pure Anime History — Trained, Skipped & Rest Boxes, Calendar Cells & Detail Cards */
+
+.history-page {
+  display: grid;
+  gap: var(--gap-stack);
+}
+
+.history-page > .page-intro {
+  margin-bottom: 0;
+}
+
+/* Top Trained, Skipped & Rest Anime Quest Boxes */
+.history-status-boxes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 2vw, 22px);
+}
+
+.history-status-box {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  align-content: space-between;
+  gap: 18px;
+  min-height: 168px;
+  padding: 20px 22px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #090d16;
+  color: #f8fafc;
+  text-align: left;
+  box-shadow: var(--shadow-small);
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.24s ease,
+    box-shadow 0.24s ease;
+}
+
+.history-status-box:disabled {
+  cursor: default;
+}
+
+.history-status-box:not(:disabled):hover {
+  transform: translateY(-2px);
+}
+
+.history-status-box-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
+  pointer-events: none;
+}
+
+.history-status-box:not(:disabled):hover .history-status-box-art {
+  transform: scale(1.05);
+}
+
+.history-status-box-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.history-status-box.is-trained {
+  border-color: rgba(251, 191, 36, 0.42);
+}
+
+.history-status-box.is-trained .history-status-box-scrim {
+  background:
+    linear-gradient(100deg, rgba(6, 9, 16, 0.9) 0%, rgba(10, 14, 24, 0.68) 52%, rgba(255, 122, 26, 0.22) 100%),
+    radial-gradient(circle at 85% 24%, rgba(251, 191, 36, 0.24), transparent 55%);
+}
+
+.history-status-box.is-trained:not(:disabled):hover,
+.history-status-box.is-trained.is-active {
+  border-color: #fbbf24;
+  box-shadow:
+    0 0 0 1px rgba(251, 191, 36, 0.36),
+    0 18px 40px rgba(255, 122, 26, 0.24);
+}
+
+.history-status-box.is-skipped {
+  border-color: rgba(153, 27, 27, 0.62);
+}
+
+.history-status-box.is-skipped .history-status-box-art {
+  filter: grayscale(0.28) contrast(1.08) brightness(0.78);
+}
+
+.history-status-box.is-skipped .history-status-box-scrim {
+  background:
+    linear-gradient(100deg, rgba(8, 6, 10, 0.94) 0%, rgba(22, 8, 14, 0.78) 48%, rgba(127, 29, 29, 0.38) 100%),
+    radial-gradient(circle at 82% 18%, rgba(185, 28, 28, 0.34), transparent 52%);
+}
+
+.history-status-box.is-skipped:not(:disabled):hover,
+.history-status-box.is-skipped.is-active {
+  border-color: #f87171;
+  box-shadow:
+    0 0 0 1px rgba(185, 28, 28, 0.46),
+    0 18px 40px rgba(127, 29, 29, 0.38);
+}
+
+.history-status-box.is-rest {
+  border-color: rgba(56, 189, 248, 0.42);
+}
+
+.history-status-box.is-rest .history-status-box-scrim {
+  background:
+    linear-gradient(100deg, rgba(6, 12, 24, 0.9) 0%, rgba(8, 16, 32, 0.68) 52%, rgba(56, 189, 248, 0.22) 100%),
+    radial-gradient(circle at 85% 24%, rgba(99, 102, 241, 0.26), transparent 55%);
+}
+
+.history-status-box.is-rest:not(:disabled):hover,
+.history-status-box.is-rest.is-active {
+  border-color: #38bdf8;
+  box-shadow:
+    0 0 0 1px rgba(56, 189, 248, 0.36),
+    0 18px 40px rgba(37, 99, 235, 0.28);
+}
+
+.history-status-box-head,
+.history-status-box-body {
+  position: relative;
+  z-index: 1;
+}
+
+.history-status-box-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  backdrop-filter: blur(8px);
+}
+
+.history-status-box.is-trained .history-status-box-tag {
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  background: rgba(251, 191, 36, 0.16);
+  color: #fde68a;
+}
+
+.history-status-box.is-skipped .history-status-box-tag {
+  border: 1px solid rgba(185, 28, 28, 0.62);
+  background: rgba(127, 29, 29, 0.34);
+  color: #fecaca;
+}
+
+.history-status-box.is-rest .history-status-box-tag {
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  background: rgba(14, 116, 144, 0.22);
+  color: #bae6fd;
+}
+
+.history-status-box-body {
+  display: grid;
+  gap: 6px;
+}
+
+.history-status-box-metric {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.history-status-box-metric strong {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: clamp(32px, 3.4vw, 42px);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  color: #ffffff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+}
+
+.history-status-box-metric em {
+  font-family: var(--font-display), sans-serif;
+  font-style: normal;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: rgba(248, 250, 252, 0.92);
+}
+
+.history-status-box-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  color: rgba(226, 232, 240, 0.84);
+}
+
+.history-status-box-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.history-status-box.is-trained .history-status-box-jump {
+  color: #fcd34d;
+}
+
+.history-status-box.is-skipped .history-status-box-jump {
+  color: #fca5a5;
+}
+
+.history-status-box.is-rest .history-status-box-jump {
+  color: #7dd3fc;
+}
+
+/* Calendar Day Trained, Skipped & Rest Anime Image Boxes */
+.history-page .calendar-days button {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 7px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper-3) 55%, transparent);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  transform: none;
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.history-page .calendar-days button:hover {
+  transform: translateY(-2px);
+  border-color: var(--lime);
+}
+
+.history-page .calendar-days button.trained:hover {
+  border-color: #fbbf24;
+}
+
+.history-page .calendar-days button.skipped:hover {
+  border-color: #f87171;
+}
+
+.history-page .calendar-days button.rest:hover {
+  border-color: #38bdf8;
+}
+
+.history-page .calendar-days button .calendar-day-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  pointer-events: none;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.24s ease;
+}
+
+.history-page .calendar-days button:hover .calendar-day-art {
+  transform: scale(1.08);
+}
+
+.history-page .calendar-days button .calendar-day-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.history-page .calendar-days button .calendar-day-num {
+  position: relative;
+  z-index: 2;
+  line-height: 1;
+}
+
+.history-page .calendar-days button .calendar-day-badge {
+  position: relative;
+  z-index: 2;
+  align-self: flex-end;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 7px;
+}
+
+.history-page .calendar-days button .calendar-day-badge svg {
+  position: static;
+  right: auto;
+  bottom: auto;
+}
+
+/* Trained Day Cell */
+.history-page .calendar-days button.trained {
+  border-color: rgba(251, 191, 36, 0.52);
+  background: #0d111a;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.16);
+}
+
+.history-page .calendar-days button.trained .calendar-day-scrim {
+  background:
+    linear-gradient(150deg, rgba(5, 8, 15, 0.8) 0%, rgba(9, 13, 22, 0.24) 54%, rgba(255, 138, 32, 0.42) 100%);
+}
+
+.history-page .calendar-days button.trained .calendar-day-num {
+  color: #ffffff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.92);
+}
+
+.history-page .calendar-days button.trained .calendar-day-badge {
+  background: rgba(10, 14, 24, 0.76);
+  border: 1px solid rgba(251, 191, 36, 0.58);
+  color: #fbbf24;
+  backdrop-filter: blur(4px);
+}
+
+.history-page .calendar-days button.trained .calendar-day-badge svg {
+  color: #fbbf24;
+}
+
+/* Skipped Day Cell — ominous penalty */
+.history-page .calendar-days button.skipped {
+  border-color: rgba(153, 27, 27, 0.72);
+  background: #14080c;
+  color: #fecaca;
+  box-shadow: inset 0 0 0 1px rgba(127, 29, 29, 0.28);
+}
+
+.history-page .calendar-days button.skipped .calendar-day-art {
+  filter: grayscale(0.32) contrast(1.1) brightness(0.76);
+}
+
+.history-page .calendar-days button.skipped .calendar-day-scrim {
+  background:
+    linear-gradient(150deg, rgba(6, 4, 8, 0.9) 0%, rgba(28, 6, 10, 0.42) 48%, rgba(153, 27, 27, 0.58) 100%),
+    radial-gradient(circle at 72% 78%, rgba(127, 29, 29, 0.42), transparent 58%);
+}
+
+.history-page .calendar-days button.skipped .calendar-day-num {
+  color: #fee2e2;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.92);
+}
+
+.history-page .calendar-days button.skipped .calendar-day-badge {
+  background: rgba(24, 6, 10, 0.82);
+  border: 1px solid rgba(185, 28, 28, 0.7);
+  color: #f87171;
+  backdrop-filter: blur(4px);
+}
+
+.history-page .calendar-days button.skipped .calendar-day-badge svg {
+  color: #f87171;
+}
+
+/* Rest Day Cell */
+.history-page .calendar-days button.rest {
+  border-color: rgba(56, 189, 248, 0.5);
+  background: #0a1220;
+  color: #e0f2fe;
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.16);
+}
+
+.history-page .calendar-days button.rest .calendar-day-scrim {
+  background:
+    linear-gradient(150deg, rgba(6, 10, 22, 0.8) 0%, rgba(8, 16, 32, 0.26) 54%, rgba(56, 189, 248, 0.4) 100%);
+}
+
+.history-page .calendar-days button.rest .calendar-day-num {
+  color: #f0f9ff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.92);
+}
+
+.history-page .calendar-days button.rest .calendar-day-badge {
+  background: rgba(8, 16, 32, 0.76);
+  border: 1px solid rgba(56, 189, 248, 0.56);
+  color: #38bdf8;
+  backdrop-filter: blur(4px);
+}
+
+.history-page .calendar-days button.rest .calendar-day-badge svg {
+  color: #38bdf8;
+}
+
+/* Today & Selected Rings */
+.history-page .calendar-days button.is-today:not(.selected) {
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+
+.history-page .calendar-days button.selected:not(.trained):not(.skipped):not(.rest) {
+  border-color: transparent;
+  background: linear-gradient(135deg, #ff962e, #ff5500);
+  color: #ffffff;
+}
+
+.history-page .calendar-days button.selected:not(.trained):not(.skipped):not(.rest) .calendar-day-badge svg {
+  color: #ffffff;
+}
+
+.history-page .calendar-days button.trained.selected {
+  border: 2px solid #fbbf24;
+  background: #0d111a;
+  color: #ffffff;
+  box-shadow:
+    0 0 0 3px rgba(251, 191, 36, 0.28),
+    0 10px 22px rgba(255, 122, 26, 0.34);
+}
+
+.history-page .calendar-days button.trained.selected .calendar-day-art {
+  filter: brightness(1.1);
+}
+
+.history-page .calendar-days button.skipped.selected {
+  border: 2px solid #f87171;
+  background: #14080c;
+  color: #ffffff;
+  box-shadow:
+    0 0 0 3px rgba(185, 28, 28, 0.38),
+    0 10px 22px rgba(127, 29, 29, 0.42);
+}
+
+.history-page .calendar-days button.skipped.selected .calendar-day-art {
+  filter: grayscale(0.18) contrast(1.08) brightness(0.9);
+}
+
+.history-page .calendar-days button.rest.selected {
+  border: 2px solid #38bdf8;
+  background: #0a1220;
+  color: #ffffff;
+  box-shadow:
+    0 0 0 3px rgba(56, 189, 248, 0.28),
+    0 10px 22px rgba(37, 99, 235, 0.34);
+}
+
+.history-page .calendar-days button.rest.selected .calendar-day-art {
+  filter: brightness(1.1);
+}
+
+/* Legend Key Swatches with Mini Anime Thumbnails */
+.history-page .calendar-key {
+  gap: 14px;
+}
+
+.history-page .calendar-key .key-swatch-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.history-page .calendar-key .key-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  object-fit: cover;
+  object-position: center 20%;
+  flex-shrink: 0;
+}
+
+.history-page .calendar-key .key-thumb.is-trained {
+  border: 1.5px solid #fbbf24;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.25);
+}
+
+.history-page .calendar-key .key-thumb.is-skipped {
+  border: 1.5px solid #b91c1c;
+  box-shadow: 0 0 10px rgba(153, 27, 27, 0.32);
+}
+
+.history-page .calendar-key .key-thumb.is-rest {
+  border: 1.5px solid #38bdf8;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+}
+
+/* Right-Side Day Status Card (Skipped / Rest / Planned / Open) */
+.history-page .history-day-status {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+}
+
+.history-page .history-day-status.is-skipped {
+  border-color: rgba(153, 27, 27, 0.52);
+  background: #0c080c;
+  color: #f8fafc;
+}
+
+.history-page .history-day-status.is-rest {
+  border-color: rgba(56, 189, 248, 0.34);
+  background: #090e1a;
+  color: #f8fafc;
+}
+
+.history-page .history-day-status.is-planned,
+.history-page .history-day-status.is-open {
+  border-color: rgba(255, 138, 43, 0.32);
+  background: #0a0e19;
+  color: #f8fafc;
+}
+
+.history-day-banner {
+  position: relative;
+  height: 210px;
+  width: 100%;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.history-day-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  display: block;
+}
+
+.history-day-banner-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(8, 10, 18, 0.22) 0%, rgba(10, 13, 23, 0.65) 68%, #0b0d17 100%);
+}
+
+.history-page .history-day-status.is-skipped .history-day-banner img {
+  filter: grayscale(0.22) contrast(1.08) brightness(0.82);
+}
+
+.history-page .history-day-status.is-skipped .history-day-banner-scrim {
+  background:
+    linear-gradient(180deg, rgba(18, 6, 8, 0.22) 0%, rgba(16, 6, 10, 0.72) 68%, #0c080c 100%),
+    radial-gradient(circle at 80% 20%, rgba(185, 28, 28, 0.32), transparent 55%);
+}
+
+.history-page .history-day-status.is-rest .history-day-banner-scrim {
+  background:
+    linear-gradient(180deg, rgba(6, 12, 26, 0.18) 0%, rgba(8, 14, 28, 0.66) 68%, #090e1a 100%);
+}
+
+.history-day-pill {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  backdrop-filter: blur(8px);
+}
+
+.history-day-pill.is-skipped {
+  border: 1px solid rgba(185, 28, 28, 0.62);
+  background: rgba(24, 6, 10, 0.78);
+  color: #fecaca;
+}
+
+.history-day-pill.is-skipped svg {
+  color: #f87171;
+}
+
+.history-day-pill.is-rest {
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  background: rgba(8, 16, 32, 0.72);
+  color: #bae6fd;
+}
+
+.history-day-pill.is-rest svg {
+  color: #38bdf8;
+}
+
+.history-day-pill.is-planned,
+.history-day-pill.is-open {
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  background: rgba(16, 14, 22, 0.72);
+  color: #fde68a;
+}
+
+.history-day-pill.is-planned svg,
+.history-day-pill.is-open svg {
+  color: #fbbf24;
+}
+
+.history-day-body {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 10px;
+  padding: 6px 24px 26px;
+  margin-top: -18px;
+}
+
+.history-day-body .eyebrow {
+  color: rgba(148, 163, 184, 0.92);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+
+.history-page .history-day-status h3 {
+  margin: 0;
+  font-size: clamp(26px, 3vw, 34px);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+}
+
+.history-page .history-day-status p {
+  margin: 0 0 8px;
+  max-width: 42ch;
+  font-size: 14px;
+  line-height: 1.55;
+  color: rgba(203, 213, 225, 0.84);
+}
+
+.history-page .history-day-status .anime-cta-button {
+  justify-self: start;
+}
+
+/* Trained Session Detail Card Anime Banner & Obsidian Upgrade */
+.session-detail {
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  border-radius: 24px;
+  background: linear-gradient(175deg, #0d1220 0%, #090d18 50%, #060911 100%);
+  color: #f8fafc;
+}
+
+.session-anime-banner {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 220px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.session-anime-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  opacity: 0.58;
+  display: block;
+}
+
+.session-anime-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(8, 11, 20, 0.35) 0%, rgba(9, 13, 24, 0.78) 66%, #090d18 100%),
+    radial-gradient(circle at 82% 20%, rgba(251, 191, 36, 0.22), transparent 58%);
+}
+
+.session-detail:not(.is-editing) .session-status {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(12, 16, 28, 0.72);
+  color: #fde68a;
+  backdrop-filter: blur(8px);
+}
+
+.session-detail:not(.is-editing) .session-view-day {
+  background: rgba(12, 16, 28, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+.session-detail h2 {
+  color: #ffffff;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+}
+
+.session-notes {
+  font-family: var(--font-ui), sans-serif !important;
+  font-size: 14px !important;
+  color: #cbd5e1 !important;
+}
+
+.session-stats {
+  position: relative;
+  z-index: 1;
+}
+
+.session-lifts strong {
+  text-transform: none;
+}
+
+@media (max-width: 980px) {
+  .history-status-boxes {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .history-status-boxes {
+    grid-template-columns: 1fr;
+  }
+
+  .history-status-box {
+    min-height: 142px;
+    padding: 16px 18px;
+  }
+
+  .history-page .calendar-days button {
+    padding: 4px;
+    border-radius: 10px;
+    font-size: 11px;
+  }
+
+  .history-page .calendar-days button .calendar-day-badge {
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+  }
+
+  .history-page .calendar-days button .calendar-day-badge svg {
+    width: 9px;
+    height: 9px;
+  }
+}

@@ -20,6 +20,7 @@ export type UserProfile = {
   age?: number;
   sex?: BodySex;
   activityLevel?: ActivityLevel;
+  arcTargetDays?: number;
   createdAt: string;
   updatedAt: string;
 };

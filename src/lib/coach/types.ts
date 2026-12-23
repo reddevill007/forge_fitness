@@ -9,11 +9,16 @@ export type CoachPageContext = {
   hasFormVideo?: boolean;
 };
 
+type CoachPartMeta = {
+  thought?: boolean;
+  thoughtSignature?: string;
+};
+
 export type CoachPart =
-  | { text: string }
-  | { inlineData: { mimeType: string; data: string } }
-  | { functionCall: { id?: string; name: string; args: Record<string, unknown> } }
-  | { functionResponse: { id?: string; name: string; response: Record<string, unknown> } };
+  | ({ text: string } & CoachPartMeta)
+  | ({ inlineData: { mimeType: string; data: string } } & CoachPartMeta)
+  | ({ functionCall: { id?: string; name: string; args: Record<string, unknown> } } & CoachPartMeta)
+  | ({ functionResponse: { id?: string; name: string; response: Record<string, unknown> } } & CoachPartMeta);
 
 export type CoachContent = {
   role: "user" | "model";

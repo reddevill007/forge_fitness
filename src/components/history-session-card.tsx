@@ -1,8 +1,7 @@
 "use client";
 
 import { Check, Eye, Flame, Minus, PencilLine, Plus, Timer, Trash2, Trophy, Weight, X, Zap } from "lucide-react";
-import { useEffect, useState } from "react";
-import { DumbbellDoodle, Scribble } from "@/src/components/doodles";
+import { useState } from "react";
 import { WorkoutDayPreview } from "@/src/components/workout-day-preview";
 import type { StoredSession, StoredWorkout } from "@/src/lib/firebase/types";
 import {
@@ -154,12 +153,6 @@ export function HistorySessionCard({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    setDraft(sessionDraft(session));
-    setEditing(false);
-    setError("");
-  }, [session.id]);
-
   const live = editing ? draft : session;
   const duration = sessionDurationSeconds(live);
   const clock = formatDurationClock(duration);
@@ -278,7 +271,12 @@ export function HistorySessionCard({
   return (
     <>
     <article className={`session-detail reveal delay-2 ${inProgress ? "is-live" : ""} ${editing ? "is-editing" : ""}`}>
-      <DumbbellDoodle className="session-doodle" />
+      {!editing && (
+        <div className="session-anime-banner" aria-hidden="true">
+          <img src="/anime/history-trained.jpg" alt="" />
+          <div className="session-anime-scrim" />
+        </div>
+      )}
       <div className="session-detail-top">
         <span className={`session-status ${inProgress ? "live" : ""} ${editing ? "editing" : ""}`}>
           {inProgress ? <Zap size={13} fill="currentColor" /> : editing ? <PencilLine size={13} /> : <Check size={13} />}
@@ -493,7 +491,6 @@ export function HistorySessionCard({
             <span>{clock.label}</span>
           </p>
           {session.notes ? <p className="session-notes">{session.notes}</p> : null}
-          <Scribble className="session-scribble" />
           <SessionDayStrip startedAt={session.startedAt} completedAt={endedAt} />
           <div className="session-stats">
             <span>

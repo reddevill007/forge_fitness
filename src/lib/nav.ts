@@ -1,5 +1,6 @@
 import {
   Activity,
+  Award,
   BarChart3,
   CalendarDays,
   Dumbbell,
@@ -9,14 +10,17 @@ import {
   Scale,
   Search,
   Settings,
+  Target,
   Trophy,
 } from "lucide-react";
 
 export type AppRoute =
   | "home"
+  | "goals"
   | "workouts"
   | "exercises"
   | "muscles"
+  | "achievements"
   | "history"
   | "analytics"
   | "records"
@@ -33,10 +37,12 @@ export const navItems: Array<{
   icon: typeof Home;
 }> = [
   { id: "home", href: "/", label: "Home", icon: Home },
+  { id: "goals", href: "/goals", label: "Daily Goals", icon: Target },
+  { id: "achievements", href: "/achievements", label: "Level & Relics", icon: Award },
   { id: "workouts", href: "/workouts", label: "Workouts", icon: Dumbbell },
   { id: "exercises", href: "/exercises", label: "Exercises", icon: Search },
   { id: "muscles", href: "/muscles", label: "Muscle map", icon: Activity },
-  { id: "ai", href: "/ai", label: "AI coach", icon: MessageSquare },
+  { id: "ai", href: "/ai", label: "AI Coach", icon: MessageSquare },
   { id: "history", href: "/history", label: "History", icon: History },
   { id: "analytics", href: "/analytics", label: "Analytics", icon: BarChart3 },
   { id: "records", href: "/records", label: "Records", icon: Trophy },

@@ -1,10 +1,36 @@
-import type { CoachContent, CoachMessage } from "@/src/lib/coach/types";
+import type { CoachContent, CoachMessage, StoredCoachThread } from "@/src/lib/coach/types";
 
 export const COACH_STARTERS = [
-  { label: "Create a workout", prompt: "Create me a 45-minute Pull workout." },
-  { label: "Analyze my progress", prompt: "Am I getting stronger?" },
-  { label: "Muscle gaps", prompt: "Which muscle am I neglecting?" },
-  { label: "Log a body scan", prompt: "I want to log a body composition scan. I can attach the report photo or paste the numbers." },
+  {
+    label: "Build a hypertrophy workout",
+    detail: "Custom session from 1,300+ movements",
+    prompt: "Create me a focused 45-minute Push or Pull workout tailored to my history.",
+  },
+  {
+    label: "Analyze my strength & PRs",
+    detail: "Review volume trends and best lifts",
+    prompt: "Am I getting stronger? Analyze my recent sessions, volume, and PRs.",
+  },
+  {
+    label: "Find neglected muscles",
+    detail: "Check weekly set balance across body parts",
+    prompt: "Which muscle groups am I neglecting based on my logged workouts?",
+  },
+  {
+    label: "Architect a weekly program",
+    detail: "Map workouts & recovery across 7 days",
+    prompt: "Build me a balanced weekly training program using my workouts.",
+  },
+  {
+    label: "Optimize daily goals & macros",
+    detail: "Steps, water liters, sleep & protein targets",
+    prompt: "Help me set ideal daily steps, water intake in liters, sleep, and protein targets for my goal.",
+  },
+  {
+    label: "Read a body scan report",
+    detail: "Attach an InBody / BIA photo to import",
+    prompt: "I want to log a body composition scan. Tell me what to attach or type.",
+  },
 ];
 
 export function threadTitleFromPrompt(prompt: string) {
@@ -46,7 +72,9 @@ export function groupCoachThreads<T extends { updatedAt: string }>(threads: T[])
   const startOfYesterday = startOfToday - 86_400_000;
   const startOfWeek = startOfToday - 6 * 86_400_000;
 
-  for (const thread of threads) {
+  const sorted = [...threads].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+
+  for (const thread of sorted) {
     const stamp = new Date(thread.updatedAt).getTime();
     if (Number.isNaN(stamp) || stamp >= startOfToday) buckets[0].items.push(thread);
     else if (stamp >= startOfYesterday) buckets[1].items.push(thread);
@@ -61,11 +89,51 @@ export function lastThreadStorageKey(uid: string) {
   return `forge.coach.lastThread.${uid}`;
 }
 
+export function localThreadsStorageKey(uid: string) {
+  return `forge.coach.threads.v2.${uid}`;
+}
+
 export function sanitizeStoredMessages(messages: CoachMessage[]): CoachMessage[] {
   return messages.map((message) => ({
     ...message,
+    attachments: message.attachments?.map((att) => ({
+      mimeType: att.mimeType,
+      preview: att.preview && att.preview.length < 2048 ? att.preview : "",
+    })),
     blocks: (message.blocks ?? []).filter((block) => block.type !== "confirmation_card"),
   }));
+}
+
+export function loadLocalCoachThreads(uid: string): StoredCoachThread[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(localThreadsStorageKey(uid));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as StoredCoachThread[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((t) => t && typeof t.id === "string")
+      .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalCoachThreads(uid: string, threads: StoredCoachThread[]) {
+  if (typeof window === "undefined") return;
+  try {
+    const trimmed = [...threads]
+      .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))
+      .slice(0, 35)
+      .map((t) => ({
+        ...t,
+        messages: sanitizeStoredMessages(t.messages ?? []),
+        contents: capCoachContents(t.contents ?? []),
+      }));
+    window.localStorage.setItem(localThreadsStorageKey(uid), JSON.stringify(trimmed));
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 export function capCoachContents(contents: CoachContent[]) {

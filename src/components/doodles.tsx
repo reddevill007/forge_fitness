@@ -8,10 +8,27 @@ type DoodleProps = {
 
 export function ForgeMark({ className = "" }: DoodleProps) {
   return (
-    <svg className={className} viewBox="0 0 52 52" role="img" aria-label="Forge Fitness">
-      <path d="M8 19c3-5 8-8 14-8h8c6 0 11 3 14 8" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
-      <path d="M14 17v18M38 17v18M8 23v8M44 23v8M14 26h24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
-      <path d="M24 5l2 4 4 1-4 2-2 4-1-4-4-2 4-1z" fill="var(--lime)" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+    <svg className={className} viewBox="0 0 52 52" role="img" aria-label="Forge RPG">
+      <defs>
+        <linearGradient id="forge-sigil-grad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#ffb347" />
+          <stop offset="55%" stopColor="#ff6a00" />
+          <stop offset="100%" stopColor="#38bdf8" />
+        </linearGradient>
+      </defs>
+      <polygon
+        points="26,3 46,15 46,37 26,49 6,37 6,15"
+        fill="rgba(255, 122, 26, 0.12)"
+        stroke="url(#forge-sigil-grad)"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M26 9L32 22L43 26L32 30L26 43L20 30L9 26L20 22Z"
+        fill="url(#forge-sigil-grad)"
+      />
+      <circle cx="26" cy="26" r="4.2" fill="#07090f" />
+      <circle cx="26" cy="26" r="2" fill="#fff7ed" />
     </svg>
   );
 }
